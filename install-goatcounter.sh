@@ -42,7 +42,7 @@
 # shows the Pages list in two groups, Web pages and GitHub.
 #
 # Access: DEV, STG and RC answer only with basic auth (shared file
-# /etc/nginx/raposza-echelons.htpasswd, written once). The credentials are never
+# /etc/nginx/raposza-echelons.htpasswd, its line kept in step). The credentials are never
 # in this file: they are read from $DIR_ETC/echelons.auth on the host, one line
 # user:password, root 0600, which DEV, STG and RC require and PRD does not.
 # PRD shows a page that says "placeholder" until STR_PRD_PAGE is switched to
@@ -307,12 +307,28 @@ load_auth() {
   chmod 0600 "$FILE_AUTH"
 }
 
-# Shared by every echelon page on this host; written once, never rewritten
-# (the apr1 salt is random, so regenerating would churn the file).
+# Shared by every echelon page on this host. The user's line is written when it is
+# absent or its hash no longer matches $FILE_AUTH, and left alone when it matches
+# (the apr1 salt is random, so rewriting a matching line would churn the file).
+# Other users' lines are kept, and the file is rewritten in place, so its owner,
+# mode and SELinux context stay. The password reaches openssl on standard input.
 ensure_htpasswd() {
-  local strUser="${STR_AUTH%%:*}"
-  if ! grep -qs "^$strUser:" "$FILE_HTPASSWD"; then
-    printf '%s:%s\n' "$strUser" "$(openssl passwd -apr1 "${STR_AUTH#*:}")" >>"$FILE_HTPASSWD"
+  local strUser="${STR_AUTH%%:*}" strPass="${STR_AUTH#*:}"
+  local strHash strSalt strRest flagMatch=0
+  strHash=$(grep -s "^$strUser:" "$FILE_HTPASSWD" | head -1 || true)
+  strHash=${strHash#*:}
+  case "$strHash" in
+    '$apr1$'*)
+      strSalt=${strHash#'$apr1$'}
+      strSalt=${strSalt%%'$'*}
+      [ "$(printf '%s' "$strPass" | openssl passwd -apr1 -salt "$strSalt" -stdin)" = "$strHash" ] && flagMatch=1
+      ;;
+  esac
+  if [ "$flagMatch" -eq 0 ]; then
+    strHash=$(printf '%s' "$strPass" | openssl passwd -apr1 -stdin)
+    strRest=$(grep -sv "^$strUser:" "$FILE_HTPASSWD" || true)
+    { [ -z "$strRest" ] || printf '%s\n' "$strRest"; printf '%s:%s\n' "$strUser" "$strHash"; } >"$FILE_HTPASSWD"
+    echo "  $FILE_HTPASSWD: the line of $strUser written from $FILE_AUTH"
   fi
   chown root:nginx "$FILE_HTPASSWD" 2>/dev/null || true
   chmod 0640 "$FILE_HTPASSWD"

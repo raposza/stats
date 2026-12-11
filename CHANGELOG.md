@@ -1,6 +1,13 @@
 <!-- Author Claude/bentzn -->
 # Changelog
 
+## 0.4.1 - 2026-12-11
+
+- The basic-auth line in `/etc/nginx/raposza-echelons.htpasswd` follows
+  `/etc/goatcounter/echelons.auth`: when the password there changes, the next
+  run for DEV, STG or RC rewrites that user's line. A line that matches is left
+  alone. The password is passed to `openssl` on standard input.
+
 ## 0.4.0
 
 - The dashboard's Pages list in two groups, Web pages and GitHub, each with

@@ -97,7 +97,7 @@ Files it expects, which are never in this repository:
 
 | File | Holds |
 | --- | --- |
-| `/etc/goatcounter/echelons.auth` | the basic-auth `user:password` for DEV, STG and RC, root 0600 |
+| `/etc/goatcounter/echelons.auth` | the basic-auth `user:password` for DEV, STG and RC, root 0600; a run for DEV, STG or RC writes that user's line in `/etc/nginx/raposza-echelons.htpasswd` when it does not match |
 | `/etc/goatcounter/github.token` | a fine-grained GitHub token, Repository permission Administration: Read-only; without it the GitHub copier is installed but not enabled |
 
 ## Licence

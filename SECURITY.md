@@ -1,7 +1,7 @@
 <!-- Author Claude/bentzn -->
 # Security
 
-Reviewed 2026-10-19 for v0.4.0.
+Reviewed 2026-12-11 for v0.4.1.
 
 ## Reporting a vulnerability
 
@@ -14,8 +14,11 @@ reproduce it. No response time is promised.
 ## What this is, for the purpose of a report
 
 `install-goatcounter.sh` installs four GoatCounter instances on one host, one
-per echelon, and the nginx configuration in front of them. It runs as root and
-is run by hand; nothing on the host updates it.
+per echelon, and the nginx configuration in front of them. It runs as root,
+for one echelon at a time. It is run by hand, or by the host's deployment
+tooling when an echelon is moved to a build: a build is this repository's tree
+at one commit, taken from its private development counterpart, and the tooling
+runs that build's copy of this file. Nothing on the host edits it.
 
 ## What listens
 
@@ -63,6 +66,13 @@ None of them is in this repository.
 | GoatCounter API token per echelon | `/etc/goatcounter/<echelon>.api`, root:goatcounter 0640 | count hits into that echelon, nothing else |
 | GitHub token, shared | `/etc/goatcounter/github.token`, root:goatcounter 0640 | read repository traffic: fine-grained, Administration read-only |
 
+The installer synchronizes the shared basic-auth entry with the host's
+credential file on DEV, STG and RC, preserving matching hashes and other
+users' entries. The password is passed to OpenSSL on standard input. The
+installer prints the dashboard login file at the end of an apply; its
+output and any deployment logs must therefore be treated as confidential.
+The authenticated HTTP controls pass the basic-auth credentials to curl.
+
 The GitHub copier runs daily as `goatcounter`, reads from `api.github.com`
 with the GitHub token and posts to its echelon's GoatCounter on loopback with
 that echelon's API token. Besides the traffic it reads the releases of the
@@ -79,3 +89,11 @@ it has seen in `/var/lib/goatcounter/<echelon>/gh-downloads.json`.
 - For PRD, the copy of the script on `main` of this repository, read
   anonymously: PRD is applied only when the running script is byte for byte
   that file.
+
+New downloads are hash-checked. An existing GoatCounter binary reporting
+the pinned version, or an installed design directory with the matching
+version marker, is reused without a fresh hash check. The host and its
+root-managed installed files are therefore part of the trust boundary.
+The release build gate independently retrieves and checks both pinned
+artefacts. This does not constitute a vulnerability or transitive
+dependency audit of the non-Maven artefacts.
